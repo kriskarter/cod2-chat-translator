@@ -449,7 +449,16 @@ jobs:
           if (!$app -or !(Test-Path $settings)) { throw "Bridge failed to start Qt and migrate the profile" }
           foreach ($proc in $app) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
           $registered = Get-ItemProperty $reg
-          if ($registered.DisplayVersion -ne "1.22.0" -or $registered.DisplayName -ne "CoD2 Chat Translator" -or $registered.InstallLocation.TrimEnd('\') -ne $dir -or $registered.DisplayIcon.Trim('"') -ne $exe) { throw "Incorrect upgraded Windows uninstall registration" }
+          $registeredIcon = ($registered.DisplayIcon -replace ',[+-]?\d+$', '').Trim('"')
+          $registrationEvidence = [ordered]@{
+            DisplayVersion = $registered.DisplayVersion
+            DisplayName = $registered.DisplayName
+            InstallLocation = $registered.InstallLocation
+            DisplayIcon = $registered.DisplayIcon
+            UninstallString = $registered.UninstallString
+          }
+          Write-Host ($registrationEvidence | ConvertTo-Json -Compress)
+          if ($registered.DisplayVersion -ne "1.22.0" -or $registered.DisplayName -ne "CoD2 Chat Translator" -or [IO.Path]::GetFullPath($registered.InstallLocation).TrimEnd('\') -ne $dir -or [IO.Path]::GetFullPath($registeredIcon) -ne $exe) { throw "Incorrect upgraded Windows uninstall registration" }
           $uninstaller = Join-Path $dir "unins000.exe"
           if ($registered.UninstallString.Trim('"') -ne $uninstaller -or (Test-Path "$dir/unins001.exe")) { throw "Duplicate or invalid uninstaller" }
           $shell = New-Object -ComObject WScript.Shell

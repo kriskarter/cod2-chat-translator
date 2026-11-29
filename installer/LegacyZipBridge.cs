@@ -9,7 +9,7 @@ internal static class LegacyZipBridge
     [STAThread]
     private static int Main()
     {
-        string directory = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        string directory = AppDomain.CurrentDomain.BaseDirectory;
         string package = Path.Combine(directory, "CoD2ChatTranslator_Bridge_Setup.exe");
         string application = Path.Combine(directory, "CoD2ChatTranslatorQt.exe");
         try
@@ -23,8 +23,10 @@ internal static class LegacyZipBridge
                     if (!String.Equals(digest, BridgePayload.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Invalid installer SHA-256.");
 
-                    // A trailing path separator would escape the closing argument quote.
-                    string arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /BRIDGE /DIR=\"" + directory + "\\.\"";
+                    string installPath = directory.TrimEnd(Path.DirectorySeparatorChar);
+                    if (installPath.Length <= 2)
+                        throw new InvalidOperationException("Select an installation folder below the drive root.");
+                    string arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /BRIDGE /DIR=\"" + installPath + "\"";
                     using (Process setup = Process.Start(new ProcessStartInfo(package, arguments) {
                         WorkingDirectory = directory, UseShellExecute = false
                     }))
