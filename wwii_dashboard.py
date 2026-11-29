@@ -1,8 +1,4 @@
-"""Approved WWII metal/tactical interface, using real existing CoD2 controls.
-
-Style is derived from the user's confirmed second concept. The hero and
-plate graphics contain NO UI state; all labels and actions are real Tk widgets.
-"""
+"""Approved server-monitor command center, with live metal/Tk controls."""
 from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
@@ -11,18 +7,86 @@ from dashboard_ui import (
     FONT, tr, text, card, action, check, label_combo, ui_photo,
 )
 from server_catalog import FEATURED_SERVER
+from premium_material import MetalCanvas, SteelFrame
 
 
 def nav_name(app, name):
     choices = {
-        "ru":{"home":"Главное","knowledge":"База знаний","stats":"Статистика",
+        "ru":{"home":"Главная","servers":"Серверы","history":"Логи / История","translation":"Перевод","overlay":"Оверлей",
+              "knowledge":"База знаний","stats":"Статистика",
               "settings":"Настройки","updates":"Обновления","discord":"Discord","about":"О программе"},
-        "uk":{"home":"Головна","knowledge":"База знань","stats":"Статистика",
+        "uk":{"home":"Головна","servers":"Сервери","history":"Журнали / Історія","translation":"Переклад","overlay":"Оверлей",
+              "knowledge":"База знань","stats":"Статистика",
               "settings":"Налаштування","updates":"Оновлення","discord":"Discord","about":"Про програму"},
-        "en":{"home":"Home","knowledge":"Knowledge","stats":"Statistics",
+        "en":{"home":"Home","servers":"Servers","history":"Logs / History","translation":"Translation","overlay":"Overlay",
+              "knowledge":"Knowledge","stats":"Statistics",
               "settings":"Settings","updates":"Updates","discord":"Discord","about":"About"},
     }
     return choices.get(app.ui_language,choices["ru"])[name]
+
+
+def tactical_action(parent, caption, command, *, primary=False, icon=None, style=None):
+    """Real native button with amber metal states, not a painted hotspot."""
+    button=ttk.Button(
+        parent,text=caption,command=command,
+        style=style or ("TacticalAccent.TButton" if primary else "Tactical.TButton"),
+    )
+    if icon:
+        button.configure(image=ui_photo(parent,"quick_"+icon+".png"),
+                         compound="left")
+    return button
+
+
+def tactical_switch(parent, caption, var, command):
+    """A keyboard-accessible checkbutton with checked/unchecked art.
+
+    The image is a state indicator; the actual BooleanVar/command remains
+    the same as the existing F8/F9/overlay settings.
+    """
+    return tk.Checkbutton(
+        parent,text=caption,variable=var,command=command,indicatoron=0,
+        image=ui_photo(parent,"premium_switch_off.png"),
+        selectimage=ui_photo(parent,"premium_switch_on.png"),
+        compound="left",bg=CARD,fg=TEXT,selectcolor=CARD,
+        activebackground=CARD,activeforeground=TEXT,
+        padx=1,pady=0,bd=0,relief="flat",overrelief="flat",
+        font=(FONT,9,"bold"),cursor="hand2",takefocus=True,
+        highlightthickness=1,highlightbackground=CARD,
+        highlightcolor=AMBER,
+    )
+
+
+def request_dark_native_titlebar(root):
+    """Ask DWM for dark title chrome while retaining native window controls."""
+    import os
+    if os.name != "nt":
+        return
+    def apply():
+        try:
+            import ctypes
+            parent=ctypes.windll.user32.GetParent
+            parent.argtypes=[ctypes.c_void_p]
+            parent.restype=ctypes.c_void_p
+            hwnd=parent(root.winfo_id()) or root.winfo_id()
+            dwm=ctypes.windll.dwmapi.DwmSetWindowAttribute
+            dwm.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_void_p,ctypes.c_uint]
+            dwm.restype=ctypes.c_long
+            value=ctypes.c_int(1)
+            for attribute in (20, 19):
+                if dwm(hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value)) == 0:
+                    break
+        except (AttributeError, OSError, RuntimeError):
+            pass  # Older Windows keeps the normal system titlebar.
+    root.after_idle(apply)
+
+
+def home_banner_height(root):
+    client=root.winfo_height()
+    if client<=1: client=root.winfo_screenheight()-85
+    if client<670:return 135
+    if client<730:return 155 if float(root.tk.call("tk","scaling"))>=1.95 else 170
+    if client<850:return 185
+    return min(250,round(client*.24))
 
 
 class WWIIDashboard(Dashboard):
@@ -30,309 +94,293 @@ class WWIIDashboard(Dashboard):
 
     def _build(self):
         app=self.app
-        outer=tk.Frame(self.root,bg=BG)
+        request_dark_native_titlebar(self.root)
+        compact_dpi=float(self.root.tk.call("tk","scaling"))>=1.6
+        outer=SteelFrame(self.root,bg=BG)
         outer.pack(fill="both",expand=True)
         self.outer=outer
-        header=tk.Canvas(outer,height=146,bg="#17130E",
+        # The brand is a separate, transparent, metallic raster asset built
+        # from original artwork. Only the version and localized subtitle
+        # are live text. The photographic hero contains no fake UI states.
+        header_height=home_banner_height(self.root)
+        header=tk.Canvas(outer,height=header_height,bg="#171A1D",
                          highlightthickness=0,borderwidth=0)
         header.pack(fill="x")
-        header.pack_propagate(False)
-        hero=ui_photo(header,"hero.png")
-        header.create_image(0,0,anchor="nw",image=hero)
-        # Brand typography is dynamic, not painted into the bitmap.
-        header.create_text(213,59,text="CoD2",anchor="w",
-            fill="#ECD1A2",font=("Impact",45,"bold"))
-        header.create_text(440,42,text="CHAT",anchor="w",
-            fill="#F6E4BF",font=("Bahnschrift SemiCondensed",21,"bold"))
-        header.create_text(440,78,text="TRANSLATOR",anchor="w",
-            fill="#F6E4BF",font=("Bahnschrift SemiCondensed",23,"bold"))
-        header.create_text(440,112,text=tr(app,"tagline"),anchor="w",
-            fill="#E3BE88",font=(FONT,11))
-        header.create_line(0,144,1600,144,fill="#AD7335",width=3)
-        self.banner_version=header.create_text(1320,55,text="",anchor="e",
-            font=(FONT,13,"bold"),fill="#F5E5C5")
-        header.create_text(775,48,text="★",fill="#E6CE9C",
-            font=("Segoe UI Symbol",45,"bold"))
+        self.header_widget=header
+        from PIL import Image,ImageTk
+        from app import resource_path
+        from premium_banner import compose_banner
+        # The live wordmark sits over one coherent painted city panorama.
+        fallback="assets/ui_premium/monitor_hero.png"
+        brand_source=Image.open(resource_path("assets/ui_premium/monitor_logo.png")).convert("RGBA")
+        self._header_photos={}
+        hero_item=header.create_image(0,0,anchor="nw")
+        logo_item=header.create_image(0,0,anchor="nw")
+        subtitle="\u2009".join("Intelligent Gaming Companion")
+        tagline_shadow=header.create_text(0,0,text=subtitle,anchor="center",
+            fill="#080B0B",font=(FONT,11,"italic"))
+        tagline_item=header.create_text(0,0,text=subtitle,anchor="center",
+            fill="#F2DFB6",font=(FONT,11,"italic"))
+        self.banner_version=header.create_text(0,0,text="",
+            font=(FONT,9,"bold"),fill="#F8E0AE",anchor="e")
+        stars=[header.create_polygon(0,0,1,0,0,1,fill="#C8A576",
+                       outline="#F1CE91",width=1) for _ in range(2)]
+        logo_rule=header.create_line(0,0,0,0,fill="#DAAB62",width=1)
         def resize_header(event):
-            header.coords(self.banner_version,event.width-23,43)
-            header.itemconfigure(self.banner_version,text="v"+__import__("app").APP_VERSION)
+            width=max(1,event.width)
+            height=max(120,event.height)
+            size=(width,height)
+            if getattr(self,"_banner_size",None)==size:
+                return
+            self._banner_size=size
+            previous=getattr(self,"_banner_timer",None)
+            if previous is not None:
+                header.after_cancel(previous)
+            def request_art():
+                self._banner_timer=None
+                from premium_material import _art_worker
+                if getattr(self,"_banner_future",None) is None:
+                    self._banner_future=_art_worker.submit(compose_banner,*self._banner_size)
+                    self._banner_future_size=self._banner_size
+                    header.after(30,collect_art)
+            def collect_art():
+                if not header.winfo_exists():return
+                future=self._banner_future
+                if future is None:return
+                if not future.done():
+                    header.after(35,collect_art)
+                    return
+                self._banner_future=None
+                try: picture=future.result()
+                except Exception: return
+                if self._banner_future_size==self._banner_size:
+                    self._header_photos["scene"]=ImageTk.PhotoImage(picture,master=header)
+                    header.itemconfigure(hero_item,image=self._header_photos["scene"])
+                else:
+                    request_art()
+            self._banner_timer=header.after(110,request_art)
+            logo_width=min(540,round(width*.38),round(height*2.7))
+            logo_height=round(brand_source.height*logo_width/brand_source.width)
+            if getattr(self,"_logo_size",None)!=(logo_width,logo_height):
+                logo=brand_source.resize((logo_width,logo_height),Image.Resampling.LANCZOS)
+                self._header_photos["logo"]=ImageTk.PhotoImage(logo,master=header)
+                header.itemconfigure(logo_item,image=self._header_photos["logo"])
+                self._logo_size=(logo_width,logo_height)
+            logo_x=round(width*.36)
+            logo_y=max(-4,round((height-logo_height-25)/2))
+            header.coords(logo_item,logo_x,logo_y)
+            for star,offset in zip(stars,(.18,.82)):
+                x=round(logo_x+logo_width*offset)
+                y=logo_y+round(logo_height*.30)
+                points=[]
+                from math import cos, sin, pi
+                for index in range(10):
+                    angle=-pi/2+index*pi/5
+                    radius=9 if index%2==0 else 4
+                    points.extend((round(x+cos(angle)*radius),
+                                   round(y+sin(angle)*radius)))
+                header.coords(star,*points)
+            rule_y=min(height-22,logo_y+logo_height-2)
+            caption_y=min(height-(19 if height<160 else 13),rule_y+16)
+            header.coords(logo_rule,logo_x+40,rule_y,
+                          logo_x+logo_width-40,rule_y)
+            header.coords(tagline_shadow,round(width*.55)+1,caption_y+1)
+            header.coords(tagline_item,round(width*.55),caption_y)
+            header.coords(self.banner_version,width-13,height-16)
+            header.itemconfigure(self.banner_version,
+                                 text="v"+__import__("app").APP_VERSION)
         header.bind("<Configure>",resize_header)
 
-        # Exactly the horizontal metal menu in the approved concept.
-        nav_shell=tk.Frame(outer,bg="#89633D",pady=2)
+        # Five primary destinations mirror the approved concept. Expert
+        # translation, overlay and knowledge tools remain directly reachable
+        # through the Settings section.
+        nav_shell=tk.Frame(outer,bg="#89633D",pady=1)
         nav_shell.pack(fill="x")
         nav=tk.Frame(nav_shell,bg=SIDEBAR)
         nav.pack(fill="x")
         buttons=[
             ("home",lambda:self.navigate("home")),
-            ("knowledge",lambda:self.navigate("knowledge")),
-            ("stats",lambda:self.navigate("stats")),
+            ("servers",lambda:self.navigate("servers")),
             ("settings",lambda:self.navigate("settings")),
-            ("updates",lambda:app.check_updates(manual=True)),
-            ("discord",app._open_featured_server_discord),
+            ("history",lambda:self.navigate("history")),
             ("about",app.show_about),
         ]
+        # At 125%/150% DPI use proportionally smaller typography so all
+        # seven real navigation buttons fit without clipped labels.
+        dpi_scale=float(self.root.tk.call("tk","scaling"))
+        self._nav_font_size=9 if dpi_scale>=1.85 else 10 if dpi_scale>=1.6 else 11
         for index,(name,callback) in enumerate(buttons):
             nav.columnconfigure(index,weight=1,uniform="nav")
             photo=ui_photo(nav,"nav_"+name+".png")
-            button=tk.Button(nav,text=nav_name(app,name),image=photo,compound="left",
-                command=callback,bg="#332C21",fg=TEXT,
-                activebackground="#74400E",activeforeground="#FFF4D9",
-                font=(FONT,11,"bold"),bd=2,relief="raised",
-                highlightthickness=1,highlightbackground="#775A35",
-                highlightcolor="#FFC067",cursor="hand2",pady=9)
-            button.grid(row=0,column=index,sticky="nsew",padx=2,pady=2)
+            button=ttk.Button(nav,text=nav_name(app,name),image=photo,compound="left",
+                command=callback,style="PremiumNav.TButton",cursor="hand2")
+            button.configure(takefocus=True)
+            button.grid(row=0,column=index,sticky="nsew",padx=0,pady=0)
+            if index:
+                # Place the divider at the actual column boundary. Gridding
+                # it in the same cell centered it over the tab's caption.
+                tk.Frame(nav,bg="#756B5C",width=1).place(
+                    relx=index/5,rely=.18,relheight=.64)
             self.nav_buttons[name]=button
-            if name=="discord" and not FEATURED_SERVER.discord_url:
-                button.configure(state="disabled")
+        service=tk.Menu(nav,tearoff=False,bg="#2A241A",fg=TEXT,
+                        activebackground="#9E540D",activeforeground=TEXT)
+        service.add_command(label=nav_name(app,"updates"),
+                            command=lambda:app.check_updates(manual=True))
+        if FEATURED_SERVER.discord_url:
+            service.add_command(label=nav_name(app,"discord"),
+                                command=app._open_featured_server_discord)
+        self.service_menu=service
 
-        stack=tk.Frame(outer,bg=BG)
+        stack=SteelFrame(outer,bg=BG)
         stack.pack(fill="both",expand=True)
         self.stack=stack
-        for name in ("home","translation","overlay","knowledge","stats","settings"):
-            page=tk.Frame(stack,bg=BG)
+        for name in ("home","servers","translation","overlay","knowledge","stats","settings","history"):
+            page=SteelFrame(stack,bg=BG)
             page.place(relx=0,rely=0,relwidth=1,relheight=1)
             self.pages[name]=page
         self._home(self.pages["home"])
+        from premium_server_page import ServerPage
+        self.server_page=ServerPage(self,self.pages["servers"])
         self._translation(self.pages["translation"])
         self._overlay(self.pages["overlay"])
         self._knowledge(self.pages["knowledge"])
         self._stats(self.pages["stats"])
         self._settings(self.pages["settings"])
+        from premium_history_page import build_history_page
+        build_history_page(self,self.pages["history"])
+        self._expert_links()
+        caption={"ru":"Сервис ▾","uk":"Сервіс ▾","en":"Service ▾"}.get(app.ui_language,"Service ▾")
+        def show_service():
+            service.tk_popup(service_button.winfo_rootx(),
+                             service_button.winfo_rooty()+service_button.winfo_height())
+        service_button=ttk.Button(self.settings_expert_row,text=caption,
+                                  style="Tactical.TButton",command=show_service)
+        service_button.pack(side="right",padx=5,pady=2)
+        self.service_button=service_button
         if app.overlay_editing:
             for key in ("overlay_edit_button","overlay_edit_button_alt"):
                 widget=getattr(app,key,None)
                 if widget:widget.configure(text=app.t("lock_overlay"))
         for page in self.pages.values():self._enable_page_wheel(page)
-        footer=tk.Frame(outer,bg="#15130D",height=60,
-                        highlightbackground="#88643A",highlightthickness=2)
+        footer=MetalCanvas(outer,height=46)
         footer.pack(fill="x")
         footer.pack_propagate(False)
+        self.footer_widget=footer
         first=tk.Frame(footer,bg="#15130D")
-        first.pack(fill="x",padx=17,pady=(4,0))
-        text(first,"●",color=GREEN,bg="#15130D",size=13).pack(side="left")
-        self.footer_engine=text(first,"",bg="#15130D",color=AMBER,bold=True)
-        self.footer_engine.pack(side="left",padx=(7,22))
+        first.pack(fill="both",expand=True,padx=16,pady=8)
+        self.footer_ready_dot=text(first,"●",color=MUTED,
+                                   bg="#15130D",size=10)
+        self.footer_ready_dot.pack(side="left")
+        self.footer_f8=text(first,"F8",bg="#15130D",color=TEXT,bold=True,size=9)
+        self.footer_f8.pack(side="left",padx=(5,15))
+        self.footer_f9=text(first,"F9",bg="#15130D",color=TEXT,bold=True,size=9)
+        self.footer_f9.pack(side="left",padx=(0,17))
+        self.footer_engine=text(first,"",bg="#15130D",color=AMBER,bold=True,size=9)
+        self.footer_engine.pack(side="left",padx=(6,19))
         self.footer_base=text(first,"",bg="#15130D",color=TEXT,size=9)
-        self.footer_base.pack(side="left",padx=(8,20))
+        self.footer_base.pack(side="left",padx=(5,18))
         self.footer_style=text(first,"",bg="#15130D",color=AMBER,size=9)
-        self.footer_style.pack(side="left",padx=8)
-        tk.Label(first,textvariable=app.status_var,bg="#15130D",fg=TEXT,
-                 font=(FONT,9),anchor="e").pack(side="right",fill="x",expand=True)
-        tk.Label(footer,textvariable=app.last_var,bg="#15130D",fg=MUTED,
-                 font=(FONT,8),anchor="w").pack(fill="x",padx=18)
+        self.footer_style.pack(side="left",padx=5)
+        # status_var is the REAL latest application event, not decorative
+        # fake latency. Any long message is clipped to its allocated width.
+        self.footer_event=tk.Label(first,textvariable=app.status_var,bg="#15130D",
+                 fg=TEXT,font=(FONT,9),anchor="e")
+        self.footer_event.pack(side="right",fill="x",expand=True)
+        def fit_header(event):
+            if event.widget is not self.root or self.page!="home":return
+            timer=getattr(self,"_fit_header_timer",None)
+            if timer is not None:self.root.after_cancel(timer)
+            def apply():
+                self._fit_header_timer=None
+                if not self.header_widget.winfo_exists():return
+                height=home_banner_height(self.root)
+                if int(self.header_widget.cget("height"))!=height:
+                    self.header_widget.configure(height=height)
+            self._fit_header_timer=self.root.after(120,apply)
+        def stop_fitting(_event):
+            timer=getattr(self,"_fit_header_timer",None)
+            if timer is not None:
+                self.root.after_cancel(timer)
+                self._fit_header_timer=None
+            self.root.unbind("<Configure>",fit_bind)
+        fit_bind=self.root.bind("<Configure>",fit_header,add="+")
+        outer.bind("<Destroy>",lambda e:stop_fitting(e) if e.widget is outer else None,add="+")
         self.navigate("home")
 
-    def _home(self,page):
-        # Keep the approved six-zone composition. Scroll only when monitor
-        # height/DPI is insufficient; the status strip always stays visible.
-        scroll=tk.Canvas(page,bg=BG,highlightthickness=0,borderwidth=0)
-        bar=ttk.Scrollbar(page,orient="vertical",command=scroll.yview)
-        scroll.configure(yscrollcommand=bar.set)
-        bar.pack(side="right",fill="y")
-        scroll.pack(side="left",fill="both",expand=True)
-        content=tk.Frame(scroll,bg=BG)
-        item=scroll.create_window((0,0),window=content,anchor="nw")
-        content.bind("<Configure>",lambda _e:scroll.configure(scrollregion=scroll.bbox("all")))
-        scroll.bind("<Configure>",lambda e:scroll.itemconfigure(item,width=e.width))
-        self.widgets.append(scroll)
-        grid=tk.Frame(content,bg=BG)
-        grid.pack(fill="x",padx=12,pady=10)
-        grid.columnconfigure(0,weight=63,uniform="wwii")
-        grid.columnconfigure(1,weight=37,uniform="wwii")
-        for i in range(3):grid.rowconfigure(i,weight=1)
-        blocks=[
-            (0,0,{"ru":"СЕРВЕР","uk":"СЕРВЕР","en":"SERVER"}.get(self.app.ui_language,"SERVER"),self._home_server),
-            (0,1,"SMART ENGINE V2",self._home_engine),
-            (1,0,tr(self.app,"translation").upper()+" · F8 / F9",self._home_translation),
-            (1,1,tr(self.app,"overlay_view").upper(),self._home_overlay),
-            (2,0,tr(self.app,"overlay_head").upper(),self._home_overlay_prefs),
-            (2,1,tr(self.app,"quick").upper(),self._home_quick),
-        ]
-        for row,col,title,builder in blocks:
-            frame,body=card(grid,title)
-            frame.grid(row=row,column=col,sticky="nsew",padx=6,pady=6)
-            builder(body)
+    def _home(self, page):
+        # The illustrated chassis supplies only materials and scene artwork.
+        # All input is handled by real controls in premium_home.PremiumHome.
+        from premium_home import build_premium_home
+        build_premium_home(self, page)
 
-    def _home_server(self,p):
-        layout=tk.Frame(p,bg=CARD)
-        layout.pack(fill="both",expand=True)
-        photo=ui_photo(p,"server_scene.png")
-        scene=tk.Label(layout,image=photo,bg=CARD)
-        scene.pack(side="left",padx=(0,12))
-        info=tk.Frame(layout,bg=CARD)
-        info.pack(side="left",fill="both",expand=True)
-        tk.Label(info,text=FEATURED_SERVER.name,bg=CARD,fg=TEXT,
-                 font=(FONT,14,"bold")).pack(anchor="w",pady=(2,3))
-        text(info,FEATURED_SERVER.subtitle,color=MUTED,size=9).pack(anchor="w")
-        text(info,FEATURED_SERVER.address,color=AMBER,bold=True).pack(anchor="w",pady=(5,4))
-        # Never call a preset address "connected" without a real signal.
-        tk.Label(info,textvariable=self.server_var,bg=CARD,fg=MUTED,
-                 font=(FONT,9,"bold")).pack(anchor="w")
-        row=tk.Frame(info,bg=CARD)
-        row.pack(anchor="w",pady=(8,0))
-        action(row,tr(self.app,"connect"),self.app._launch_featured_server,primary=True).pack(side="left",padx=(0,6))
-        discord=action(row,"Discord",self.app._open_featured_server_discord)
-        discord.pack(side="left",padx=(0,6))
-        if not FEATURED_SERVER.discord_url:discord.state(["disabled"])
-        action(row,tr(self.app,"server_settings"),self.app.show_server_settings).pack(side="left")
+    def _expert_links(self):
+        self.expert_buttons={}
+        for page_name in ("settings","translation","overlay","knowledge","stats"):
+            row=SteelFrame(self.pages[page_name],bg=SIDEBAR,height=36)
+            first_packed=next(child for child in self.pages[page_name].winfo_children()
+                              if child.winfo_manager()=="pack")
+            row.pack(fill="x",side="top",before=first_packed)
+            if page_name=="settings":self.settings_expert_row=row
+            buttons={}
+            for key in ("translation","overlay","knowledge","stats","settings"):
+                button=ttk.Button(row,text=nav_name(self.app,key),
+                    image=ui_photo(row,"nav_"+key+".png"),compound="left",
+                    command=lambda destination=key:self.navigate(destination),
+                    style="PremiumNav.TButton",cursor="hand2",takefocus=True)
+                button.pack(side="left",fill="x",expand=True,padx=0,pady=1)
+                buttons[key]=button
+            self.expert_buttons[page_name]=buttons
 
-    def _home_engine(self,p):
-        vals=tk.Frame(p,bg=CARD)
-        vals.pack(fill="x")
-        for name,key in (
-            ("engine","smart_engine_var"),("pack","_knowledge_runtime"),
-            ("cache","config"),("collect","config"),
-        ):
-            row=tk.Frame(vals,bg=CARD)
-            row.pack(fill="x",pady=2)
-            bullet=tk.Label(row,text="●",fg=GREEN,bg=CARD,font=(FONT,11))
-            bullet.pack(side="left",padx=(0,7))
-            label=tk.Label(row,fg=TEXT,bg=CARD,font=(FONT,10),anchor="w")
-            label.pack(side="left",fill="x")
-            setattr(self,"engine_"+name+"_label",label)
-            setattr(self,"engine_"+name+"_bullet",bullet)
-        action(p,tr(self.app,"learn"),lambda:self.navigate("knowledge")).pack(anchor="e",pady=(7,0))
-
-    def _home_translation(self,p):
-        top=tk.Frame(p,bg=CARD)
-        top.pack(fill="x")
-        check(top,tr(self.app,"f8_label"),self.app.enabled_var,self.app.toggle_enabled).pack(side="left",padx=(0,10))
-        check(top,tr(self.app,"f9_label"),self.app.outgoing_chat.enabled_var,
-              self.app._outgoing_enabled_changed).pack(side="left")
-        row=tk.Frame(p,bg=CARD)
-        row.pack(fill="x",pady=(8,0))
-        text(row,tr(self.app,"target")+":",color=MUTED).pack(side="left")
-        from app import TARGET_LANGUAGES
-        items=list(TARGET_LANGUAGES.keys())
-        custom=self.app._custom_language_label()
-        if custom:items.append(custom)
-        self.app.language_combo=ttk.Combobox(row,textvariable=self.app.target_name_var,
-            values=items,state="readonly",width=14)
-        self.app.language_combo.pack(side="left",padx=(7,10))
-        self.app.language_combo.bind("<<ComboboxSelected>>",
-                                     lambda _e:self.app._persist_settings())
-        action(row,tr(self.app,"other"),self.app.choose_custom_language).pack(side="left")
-        check(row,tr(self.app,"slang"),self.app.slang_var,self.app._persist_settings).pack(side="right")
-        bottom=tk.Frame(p,bg=CARD)
-        bottom.pack(fill="x",pady=(8,0))
-        text(bottom,tr(self.app,"style")+":",color=MUTED).pack(side="left")
-        style_names=[self.app._style_label(x) for x in ("clear","live","raw")]
-        self.app.slang_style_var.set(self.app._style_label(self.app.config.get("slang_style","live")))
-        style_combo=ttk.Combobox(bottom,textvariable=self.app.slang_style_var,values=style_names,
-                     width=16,state="readonly")
-        style_combo.pack(side="left",padx=(8,8))
-        style_combo.bind("<<ComboboxSelected>>",lambda _e:self.app._persist_settings())
-        check(bottom,tr(self.app,"dedupe"),self.app.dedupe_var,self.app._persist_settings).pack(side="left",padx=5)
-        check(bottom,tr(self.app,"original"),self.app.show_original_var,self.app.toggle_original).pack(side="left",padx=5)
-        direction=tk.Frame(p,bg=CARD)
-        direction.pack(fill="x",pady=(3,0))
-        text(direction,"F9:",color=MUTED,size=9).pack(side="left")
-        tk.Label(direction,textvariable=self.app.outgoing_chat.route_var,
-                 bg=CARD,fg=AMBER,font=(FONT,10,"bold")).pack(side="left",padx=8)
-        action(direction,tr(self.app,"translation")+"  →",
-               lambda:self.navigate("translation")).pack(side="right")
-
-    def _home_overlay(self,p):
-        for key,var,command in (
-            ("enabled",self.app.enabled_var,self.app.toggle_enabled),
-            ("bg_only",self.app.bg_only_var,self.app._background_only_changed),
-            ("fade",self.app.fade_var,self.app._fade_changed),
-            ("compact_bg",self.app.compact_bg_var,self.app._compact_background_changed),
-        ):
-            check(p,tr(self.app,key),var,command).pack(anchor="w",pady=1)
-        action(p,tr(self.app,"overlay")+"  →",lambda:self.navigate("overlay")).pack(anchor="e",pady=(4,0))
-
-    def _home_overlay_prefs(self,p):
-        for title,value_var,label_var,minimum,maximum,cb in (
-            ("font_size",self.app.font_var,self.app.font_label_var,7,20,self.app._font_slider),
-            ("opacity",self.app.bg_var,self.app.bg_label_var,0,90,self.app._background_slider),
-            ("time",self.app.ttl_var,self.app.ttl_label_var,5,20,self.app._ttl_slider),
-        ):
-            row=tk.Frame(p,bg=CARD)
-            row.pack(fill="x",pady=3)
-            text(row,tr(self.app,title),size=9,color=MUTED).pack(side="left")
-            tk.Label(row,textvariable=label_var,bg=CARD,fg=AMBER,width=6).pack(side="right")
-            scale=ttk.Scale(row,from_=minimum,to=maximum,
-                            orient="horizontal",command=cb)
-            scale.set(value_var.get())
-            scale.pack(side="right",fill="x",expand=True,padx=(12,8))
-        presets=tk.Frame(p,bg=CARD)
-        presets.pack(fill="x",pady=(7,0))
-        from app import MIN_OVERLAY_MESSAGES,MAX_OVERLAY_MESSAGES
-        text(presets,tr(self.app,"messages")+":",color=MUTED,size=9).pack(side="left",padx=(0,6))
-        count=ttk.Combobox(presets,values=list(range(MIN_OVERLAY_MESSAGES,MAX_OVERLAY_MESSAGES+1)),
-                           textvariable=self.app.max_messages_var,state="readonly",width=3)
-        count.pack(side="left",padx=(0,10))
-        count.bind("<<ComboboxSelected>>",lambda _e:self.app._max_messages_changed())
-        for label,command in (
-            ("text_only",self.app.text_only_preset),("minimal",self.app.minimal_preset),
-            ("readable",self.app.readable_preset),("standard",self.app.reset_overlay_position),
-        ):
-            action(presets,tr(self.app,label),command).pack(side="left",padx=(0,6))
-
-    def _home_quick(self,p):
-        buttons=(
-            ("test",self.app.test_overlay),("clear",self.app.clear_overlay),
-            ("configure",self.app.toggle_overlay_edit),
-            ("screenshot",self.app.capture_game_screenshot),
-            ("export",self.app._export_knowledge),
-            ("updates",lambda:self.app.check_updates(manual=True)),
-        )
-        layout=tk.Frame(p,bg=CARD)
-        layout.pack(fill="both",expand=True)
-        for col in range(3):layout.columnconfigure(col,weight=1)
-        for idx,(name,command) in enumerate(buttons):
-            label=nav_name(self.app,"updates") if name=="updates" else tr(self.app,name)
-            button=action(layout,label,command,primary=(name=="test"))
-            button.grid(row=idx//3,column=idx%3,sticky="nsew",padx=4,pady=6,ipady=4)
-            if name=="configure":
-                self.app.overlay_edit_button=button
-
-    def navigate(self,name):
+    def navigate(self,name,*,add=False):
         if name not in self.pages:return False
         self.page=name
         self.pages[name].tkraise()
+        self.header_widget.configure(height=home_banner_height(self.root) if name=="home" else 155)
+        if name=="home":self.footer_widget.pack_forget()
+        elif not self.footer_widget.winfo_manager():self.footer_widget.pack(fill="x")
         if name=="stats":self.request_stats()
+        if name=="servers" and add:self.root.after_idle(self.server_page.add)
         for key,button in self.nav_buttons.items():
-            if button.cget("state")=="disabled":continue
-            active=key==name
-            button.configure(bg="#9B4A07" if active else "#332C21",
-                             fg="#FFF6E7" if active else TEXT,
-                             activebackground="#BB6713",
-                             font=(FONT,11,"bold"))
+            if button.instate(["disabled"]):continue
+            active=key==name or (key=="settings" and name in ("translation","overlay","knowledge","stats"))
+            button.configure(style="PremiumNavActive.TButton" if active
+                             else "PremiumNav.TButton")
+        for buttons in getattr(self,"expert_buttons",{}).values():
+            for key,button in buttons.items():
+                button.configure(style="PremiumNavActive.TButton" if key==name
+                                 else "PremiumNav.TButton")
         return True
 
     def refresh(self):
         super().refresh()
-        # Both engines and data flags are displayed from source variables.
-        if not hasattr(self,"engine_engine_label"):return
+        if not hasattr(self,"engine_engine_label"):
+            return
         app=self.app
         active=bool(app.smart_engine_var.get())
         runtime=getattr(app,"_knowledge_runtime",None)
-        kb=runtime.version if (runtime and runtime.enabled) else 0
-        labels={
-            "engine":("Smart V2" if active and kb else "Smart V1" if active else "Classic"),
-            "pack":f"{tr(app,'knowledge_state')}: v{kb}" if kb else tr(app,"knowledge_state")+": —",
-            "cache":({"ru":"Локальный кэш: ","uk":"Локальний кеш: ","en":"Local cache: "}.get(app.ui_language,"Local cache: ") + ("ON" if app.config.get("experience_cache") else "OFF")),
-            "collect":({"ru":"Сбор примеров: ","uk":"Збирання прикладів: ","en":"Example collection: "}.get(app.ui_language,"Example collection: ") + ("ON" if app.config.get("experience_collect") else "OFF")),
+        version=runtime.version if runtime and runtime.enabled else 0
+        self.engine_engine_label.configure(
+            text="Smart V2" if active and version else
+                 "Smart V1" if active else "Classic")
+        self.engine_engine_bullet.configure(fg=GREEN if active else MUTED)
+        self.footer_ready_dot.configure(
+            fg=GREEN if (app.enabled_var.get() or
+                         app.outgoing_chat.enabled_var.get()) else MUTED)
+        counts=runtime.pack.count if runtime and version else 0
+        desc={
+            "ru":f"База знаний: {counts} групп" if version else "База знаний: не загружена",
+            "uk":f"База знань: {counts} груп" if version else "База знань: не завантажена",
+            "en":f"Knowledge: {counts} groups" if version else "Knowledge: not loaded",
         }
-        for key,value in labels.items():
-            label=getattr(self,"engine_"+key+"_label",None)
-            bullet=getattr(self,"engine_"+key+"_bullet",None)
-            healthy={
-                "engine":active,
-                "pack":bool(kb),
-                "cache":bool(app.config.get("experience_cache")),
-                "collect":bool(app.config.get("experience_collect")),
-            }[key]
-            if label is not None and label.winfo_exists():
-                label.configure(text=value)
-            if bullet is not None and bullet.winfo_exists():
-                bullet.configure(fg=GREEN if healthy else MUTED)
-        runtime=getattr(app,"_knowledge_runtime",None)
-        self.footer_base.configure(text=(f"{runtime.pack.count} {tr(app,'base').lower()}" if kb and runtime else "Knowledge: —"))
-        self.footer_style.configure(text=tr(app,"style")+": "+str(app.slang_style_var.get()))
+        self.engine_pack_label.configure(text=desc.get(app.ui_language,desc["en"]))
+        self.footer_base.configure(
+            text="F9  "+str(app.outgoing_chat.route_var.get()))
+        self.footer_style.configure(text="")
+        self.footer_f8.configure(text="F8  "+("●" if app.enabled_var.get() else "○"),
+                                 fg=GREEN if app.enabled_var.get() else MUTED)
+        f9_on=bool(app.outgoing_chat.enabled_var.get())
+        self.footer_f9.configure(text="F9  "+("●" if f9_on else "○"),
+                                 fg=GREEN if f9_on else MUTED)
 
 
 def build_dashboard(app):
