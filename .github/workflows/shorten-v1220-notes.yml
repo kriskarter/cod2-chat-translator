@@ -1,0 +1,85 @@
+name: Shorten published 1.22.0 release notes
+on:
+  push:
+    branches: ['maintenance/v1.22.0-short-release-notes']
+permissions:
+  contents: write
+concurrency:
+  group: cod2-v1220-release-notes
+  cancel-in-progress: false
+jobs:
+  refresh-notes:
+    if: github.repository == 'kriskarter/cod2-chat-translator' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '3705fc842be4ed06457c6b8387537e4544a287a2'
+          persist-credentials: false
+      - run: python -m pip install cryptography==49.0.0
+      - name: Verify the public release and prepare short multilingual notes
+        run: |
+          set -euo pipefail
+          gh release view v1.22.0 --json assets,isDraft,isPrerelease,targetCommitish,body > release-before.json
+          jq -e '.isDraft == false and .isPrerelease == false and .targetCommitish == "3705fc842be4ed06457c6b8387537e4544a287a2"' release-before.json
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v1.22.0
+          mkdir originals revised
+          gh release download v1.22.0 --pattern update.json --pattern installer-update.json --dir originals
+          python - <<'PYTHON'
+          import hashlib, json, pathlib
+          from update_client import verify_update_manifest_signature
+          notes = {"ru":"CoD2 Chat Translator 1.22.0 — большое обновление!\n\n• Полностью обновлённый игровой интерфейс.\n• Улучшенный Smart Engine и словарь игрового сленга.\n• Независимое окно перевода F9.\n• Мониторинг серверов, избранные игроки и уведомления о друзьях.\n• Локальная база переводческого опыта.\n• Улучшена стабильность приложения.\n• Русский, украинский и английский языки.\n\nСовместимые настройки сохраняются при обновлении.\nПриятной игры!","uk":"CoD2 Chat Translator 1.22.0 — велике оновлення!\n\n• Повністю оновлений ігровий інтерфейс.\n• Покращений Smart Engine і словник ігрового сленгу.\n• Незалежне вікно перекладу F9.\n• Моніторинг серверів, обрані гравці та сповіщення про друзів.\n• Локальна база досвіду перекладу.\n• Покращено стабільність застосунку.\n• Українська, англійська та російська мови.\n\nСумісні налаштування зберігаються під час оновлення.\nПриємної гри!","en":"CoD2 Chat Translator 1.22.0 — major update!\n\n• Completely redesigned game-themed interface.\n• Improved Smart Engine and gaming slang dictionary.\n• Independent F9 translation window.\n• Server monitoring, favorite players and friend notifications.\n• Local translation experience database.\n• Improved application stability.\n• English, Ukrainian and Russian languages.\n\nCompatible settings are preserved during the update.\nEnjoy the game!"}
+          release = json.load(open('release-before.json'))
+          assets = {a['name']: a['digest'] for a in release['assets']}
+          expected = {'update.json': ('CoD2ChatTranslator_Update.zip','57333b8c65378e50c7cb9be17697782f2bb2ef893e65136809463f833a1e2048'), 'installer-update.json': ('CoD2ChatTranslator_Setup.exe','df1fc6eed957fac36975e728f0a18749d45222563c76427cd46b2f574e2c94d6')}
+          for name, (package, digest) in expected.items():
+              raw = pathlib.Path('originals',name).read_bytes()
+              assert assets[name] == 'sha256:'+hashlib.sha256(raw).hexdigest()
+              manifest = json.loads(raw)
+              assert verify_update_manifest_signature(manifest)
+              assert (manifest['version'],manifest['asset'],manifest['sha256']) == ('1.22.0',package,digest)
+              assert assets[package] == 'sha256:'+digest
+              for lang, note in notes.items():
+                  manifest['notes_'+lang] = note
+              pathlib.Path('revised',name).write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          body = '\n\n---\n\n'.join(notes[lang] for lang in ('en','ru','uk'))
+          body += '\n\n---\n\nWindows x64 · CoD2ChatTranslator_Setup.exe\nSHA-256: '+expected['installer-update.json'][1]+'\n\nThe installer has no Authenticode signature; verify the source and SHA-256. / Установщик без Authenticode: проверяйте источник и SHA-256. / Інсталятор без Authenticode: перевіряйте джерело та SHA-256.\n'
+          pathlib.Path('revised/RELEASE_NOTES.md').write_text(body,encoding='utf-8')
+          PYTHON
+      - name: Sign only the revised descriptions with the existing trusted key
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in update.json installer-update.json; do
+            python tools/sign_update.py "revised/$name"
+          done
+          python - <<'PYTHON'
+          import json
+          from update_client import verify_update_manifest_signature
+          for name in ('update.json','installer-update.json'):
+              original=json.load(open('originals/'+name))
+              revised=json.load(open('revised/'+name))
+              assert verify_update_manifest_signature(revised)
+              allowed={'notes_ru','notes_uk','notes_en','signature','signature_v2'}
+              assert all(original.get(k)==revised.get(k) for k in set(original)|set(revised) if k not in allowed)
+              assert all(len(revised['notes_'+l]) < 700 for l in ('ru','uk','en'))
+              assert all('chatgpt' not in revised['notes_'+l].lower() for l in ('ru','uk','en'))
+          PYTHON
+      - name: Replace only verified manifests and release description
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v1.22.0
+          gh release view v1.22.0 --json assets > immediately-before.json
+          for name in update.json installer-update.json; do
+            test "$(jq -r --arg n "$name" '.assets[]|select(.name==$n)|.digest' immediately-before.json)" = "sha256:$(sha256sum originals/$name | cut -d ' ' -f1)"
+          done
+          gh release upload v1.22.0 revised/update.json revised/installer-update.json --clobber
+          gh release view v1.22.0 --json assets > after.json
+          for name in update.json installer-update.json; do
+            test "$(jq -r --arg n "$name" '.assets[]|select(.name==$n)|.digest' after.json)" = "sha256:$(sha256sum revised/$name | cut -d ' ' -f1)"
+          done
+          gh release edit v1.22.0 --notes-file revised/RELEASE_NOTES.md
+          echo 'Signed descriptions replaced; EXE and ZIP unchanged.'
