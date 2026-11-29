@@ -1,0 +1,5 @@
+Windows release candidate for owner review
+Revision 69336db5dd18d4b9898087b18ea5a0a507fbcac6. PR #9 remains draft.
+Windows smoke #46230964955 passed (331 tests, 69 subtests). Installer #46230965036 passed. Signature preflight #46232570120 passed. Both production signatures and both package hashes independently verified by the v1.17.4 client code.
+Original Windows updater applied the bridge and launched Qt. Public latest discovery remains pending owner authorization and stable publication.
+Authenticode is absent. Secure-desktop UAC appearance awaits direct observation.
