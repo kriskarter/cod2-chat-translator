@@ -1,4 +1,4 @@
-# Gallery
+# CoD2 Chat Translator — Screenshots
 
 ### Home
 
@@ -59,3 +59,5 @@
 ### Knowledge and local experience
 
 ![Knowledge and local experience](knowledge.webp)
+
+[Back to the project](../../../../README.md)

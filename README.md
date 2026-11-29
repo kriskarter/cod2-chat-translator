@@ -4,62 +4,72 @@
 
 ![CoD2 Chat Translator](qt_experiment/reference_art/panorama.webp)
 
-**Windows · version 1.22.0**
+A free Windows utility for Call of Duty 2 multiplayer. Read chat in your own language, reply to players in other languages without leaving the game, and find friends on your favorite servers.
 
-Translate chat while playing Call of Duty 2, reply in another language and see when your friends join a server.
+**[Download for Windows (64-bit)](https://github.com/kriskarter/cod2-chat-translator/releases/latest/download/CoD2ChatTranslator_Setup.exe)** · [Latest release](https://github.com/kriskarter/cod2-chat-translator/releases/latest) · [Screenshots](docs/images/stable_release/en/README.md)
 
-[Download the published Windows release](https://github.com/kriskarter/cod2-chat-translator/releases/latest) · [GitHub Releases](https://github.com/kriskarter/cod2-chat-translator/releases)
+![Main window](docs/images/stable_release/en/home.webp)
 
-![CoD2 Chat Translator](docs/images/stable_release/en/home.webp)
+## What it does
 
-## Install and connect the game
+- Translates incoming and outgoing chat in multiple languages. Smart Engine understands common gaming slang such as `gg` and `ns` and takes context into account.
+- Shows incoming messages and an independent reply window over the game. Adjust their size, font, position and opacity separately.
+- Monitors servers, maps, ping and player lists. Mark your favorites and get notified when friends join a monitored server.
+- Keeps a searchable session history and optionally records translation experience on your PC.
 
-Open Assets on the release page and download the Windows x64 installer. Choose a language and folder. The last screen offers a desktop shortcut. Start multiplayer, then open Settings → Profiles. Select the active profile or browse for console_mp.log. If logging is off, enable it and follow the prompt to restart the game. Choose the incoming target language on Home and the source and target for replies.
+The interface is available in English, Russian and Ukrainian. Translation supports more languages than the interface.
 
-## Game controls
+## Getting started
 
-| | |
-|---|---|
-| **F8** | Toggle incoming translation |
-| **F9** | Open the outgoing message window |
-| **Enter** | Send the translated reply when ready |
-| **Esc** | Cancel input |
-| **F10** | Save a game screenshot and display its path |
+1. Download and run the Windows installer. Choose your language and installation folder.
+2. Launch CoD2 Multiplayer, then open Settings → Profiles in the translator.
+3. Select your game profile or locate `console_mp.log` manually. If logging is disabled, follow the prompt to enable it and restart the game.
+4. On Home, choose the language for incoming messages and the language pair for replies.
 
-## Adjust the HUD
+| Key | Action |
+| --- | --- |
+| F8 | Toggle incoming translation |
+| F9 | Open the reply window |
+| Enter | Send the translated reply |
+| Esc | Cancel input |
+| F10 | Save a game screenshot and show its location |
 
-Select Configure on the F8 or F9 card. Drag the frame on the monitor diagram and adjust its size, font and opacity. Apply each window’s settings separately. Compact F9 leaves more of the game visible. Expanded mode gives long messages more room.
+Use Configure on the F8 or F9 card to position and resize the window. Compact F9 takes up less space; expanded mode is handy for longer messages.
 
-![Adjust the HUD](docs/images/stable_release/en/f9.webp)
-
-## Chat and history
-
-Smart Engine recognises gaming expressions such as gg and ns using the selected style and context. Online translation needs internet access. Links, email addresses and server addresses retain their spelling. Search History by player or message, filter by direction, copy a line or export before quitting. The session holds up to 200 messages. Clearing history removes them immediately.
+![F9 settings](docs/images/stable_release/en/f9.webp)
 
 ## Servers and friends
 
-Select Add server. Enter the host and port separately or paste a full address such as example.com:12345. The default port is 28960. A name is optional. Select a server to see its map, ping, player count and roster. Mark favourites and add player nicknames to Friends for presence notifications while the monitor runs.
+Click Add server and enter an address and port, or paste a full address such as `example.com:12345`. The default port is 28960. The server name is optional. Select a server to see its map, ping and players. Add player nicknames to Friends to receive presence notifications while monitoring is running.
 
-![Servers and friends](docs/images/stable_release/en/add-server.webp)
+![Add server](docs/images/stable_release/en/add-server.webp)
 
-## Knowledge and local experience
+## Translation history and dictionary
 
-Open Settings → Knowledge. The shared dictionary translates reviewed phrases offline. Automatic dictionary updates run at startup and can be disabled. Enable local collection to count observations on this PC. Save the ZIP to review it yourself or share it manually. Check the contents before sharing. The separate disk cache retains eligible translations for seven days.
+Online translation requires internet access. The shared dictionary can handle reviewed phrases offline. Links, email addresses and server addresses are kept intact.
 
-![Knowledge and local experience](docs/images/stable_release/en/knowledge.webp)
+History holds up to 200 messages from the current session. You can search, filter, copy or export them before closing the app.
 
-## Updates and saved settings
+Under Settings → Knowledge, you can manage dictionary updates and opt in to collecting translation experience locally. Export a ZIP if you want to review or share examples. Check its contents before sharing. A separate disk cache keeps eligible translations for seven days.
 
-Open About to check for updates. The app checks the stable channel automatically at startup. On first launch it imports compatible settings from the old stable and preview profiles. Existing stable Qt settings take precedence. Keep the original profiles and the before-1.22 backup until you have checked your friends, servers and both HUDs.
+![Knowledge settings](docs/images/stable_release/en/knowledge.webp)
 
-## Troubleshooting
+## Already using the translator?
 
-For missing incoming chat, check F8 and whether the selected log receives new lines. For F9, focus the game, check the outgoing switch and compare Windows privileges. Use the built-in UAC prompt if needed. If a server appears offline, check its address and query port. Retry translation when internet access returns. SmartScreen may warn about an unsigned installer. Check the download source and compare its SHA-256 with the release manifest.
+Launch your existing stable version and accept the update when offered, or check manually under About. The app imports compatible settings from earlier versions. Keep your original profiles and the `before-1.22` backup until you have checked your servers, friends and window settings.
 
-[Gallery](docs/images/stable_release/en/README.md)
+## Need help?
 
-[If the app helps you, give the project a star on GitHub.](https://github.com/kriskarter/cod2-chat-translator)
+If incoming chat is missing, check F8 and the selected game log. If F9 does not open, focus the game, check that outgoing translation is enabled and make sure the game and translator have compatible Windows permissions.
 
-Unofficial player utility by kriskarter. Unaffiliated with Activision.
+Windows may show a SmartScreen warning because the installer has no Authenticode signature. Download it from this repository and verify the SHA-256 listed in the release.
 
-[Report an issue](https://github.com/kriskarter/cod2-chat-translator/issues) · [Copyright](COPYRIGHT.md) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
+[More troubleshooting](docs/TROUBLESHOOTING.md) · [Report a problem](https://github.com/kriskarter/cod2-chat-translator/issues) · [All releases](https://github.com/kriskarter/cod2-chat-translator/releases)
+
+---
+
+Made by kriskarter for the CoD2 community. Free to use, with no subscriptions or paid features. If it helps you, a GitHub star is always appreciated.
+
+An unofficial utility, not affiliated with or endorsed by Activision.
+
+[Copyright](COPYRIGHT.md) · [Third-party notices](THIRD_PARTY_NOTICES.txt) · [Security and privacy](SECURITY.md)

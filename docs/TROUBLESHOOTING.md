@@ -1,107 +1,59 @@
-# CoD2 Chat Translator — Troubleshooting
+# Troubleshooting / Решение проблем / Усунення проблем
 
-## F9 не открывает исходящий чат
-
-Проверь:
-
-1. В главном окне включён исходящий чат F9.
-2. При запуске программы подтверждён UAC.
-3. CoD2 Multiplayer запущен.
-4. Используется актуальная версия программы.
-
-Нормальная работа F9 в v1.17.0:
-
-**F9 → ввод текста → автоматический перевод → один Enter для отправки.**
-
-Если Enter нажать до окончания перевода, программа должна дождаться актуального перевода и отправить сообщение автоматически.
-
-## Нет входящего перевода
-
-Проверь интернет, настройки перевода и правильность найденной установки CoD2.
-
-Если автоматический поиск не сработал:
-
-Настройки сервера → Указать папку игры
-
-и выбери папку с `CoD2MP_s.exe`.
-
-## Перевод идёт слишком долго или сервис временно не отвечает
-
-Начиная с **v1.17.4**, входящий чат и F9 не должны ждать один зависший
-переводчик по несколько секунд и выполнять длинную цепочку повторов.
-
-Программа делает короткую ограниченную попытку основного перевода и при
-ошибке, слишком долгом ответе, пустом результате или возврате исходного
-текста автоматически пробует резервный онлайн-сервис.
-
-Для входящего fallback исходный язык определяется локально перед запросом.
-
-Если оба онлайн-сервиса временно недоступны, проверь интернет и повтори
-сообщение немного позже. API-ключ для обычной работы v1.17.4 не требуется.
-
-## Пропал оверлей
-
-Нажми **F8**.
-
-## Куда сохраняются скриншоты F10
-
-%USERPROFILE%\Pictures\CoD2 Chat Translator\Screenshots
-
-## Программа просит права администратора
-
-Начиная с **v1.16.1**, это нормальное поведение.
-
-## Windows error 740 после обновления
-
-Используй **v1.16.1 или новее**.
-
-В v1.16.1 изменён способ запуска с повышенными правами, чтобы старые версии updater могли нормально запускать новую версию программы после обновления.
-
----
+[English](#english) · [Русский](#русский) · [Українська](#українська)
 
 ## English
 
-F9 requires outgoing chat to be enabled, CoD2 Multiplayer to be running and the UAC prompt to be accepted. In v1.17.0 the translation appears automatically while typing and one Enter sends it.
+**No incoming translation.** Check F8 and your target language. Open Settings → Profiles and make sure the active game's `console_mp.log` is selected and receiving new lines. Enable logging and restart the game if prompted.
 
-F8 restores the incoming translation overlay.
+**F9 does not open or send a reply.** Make sure CoD2 Multiplayer is running and focused, outgoing translation is enabled and both applications have compatible Windows privileges. Use the app's UAC prompt if needed. Press F9, type or paste your reply, then press Enter to send or Esc to cancel.
 
-Starting with **v1.17.4**, slow or failed primary translations automatically fall back to a secondary online service. Translation requests use bounded timeouts so one stalled endpoint does not hold the gameplay chat for several seconds.
+**Translation is slow or unavailable.** Check your connection. The app can use a backup online service when the primary one fails. Reviewed dictionary phrases can work offline, but general online translation needs internet access.
 
-F10 screenshots are saved to:
+**The overlay is missing.** Check F8 and the window position, size and opacity under Configure.
 
-%USERPROFILE%\Pictures\CoD2 Chat Translator\Screenshots
+**Server appears offline.** Check the address and query port. The default port is 28960.
 
-Use **v1.16.1 or newer** if you encounter Windows error 740.
+**Updates and Windows warnings.** Check for updates under About. Download the installer only from the [project releases](https://github.com/kriskarter/cod2-chat-translator/releases) and compare its SHA-256 with the published checksum. The installer has no Authenticode signature.
 
----
+**F10 screenshots.** The status line displays the saved file's location.
+
+## Русский
+
+**Нет входящего перевода.** Проверьте F8 и выбранный язык. Откройте «Настройки» → «Профили» и убедитесь, что выбран активный журнал игры `console_mp.log` и в него записываются новые строки. При необходимости включите запись и перезапустите игру.
+
+**F9 не открывается или не отправляет ответ.** Убедитесь, что сетевой CoD2 запущен и находится в фокусе, исходящий перевод включён, а права запуска игры и переводчика совместимы. При необходимости воспользуйтесь запросом UAC в программе. Нажмите F9, введите или вставьте текст, затем Enter для отправки или Esc для отмены.
+
+**Перевод идёт долго или недоступен.** Проверьте интернет. При сбое основного онлайн-сервиса программа может использовать резервный. Проверенные фразы словаря могут работать без сети, но для обычного онлайн-перевода нужен интернет.
+
+**Не видно игрового окна.** Проверьте F8, положение, размер и прозрачность окна в настройках.
+
+**Сервер офлайн.** Проверьте адрес и порт опроса. Порт по умолчанию — 28960.
+
+**Обновления и предупреждения Windows.** Проверка обновлений находится в разделе «О программе». Скачивайте установщик из [релизов проекта](https://github.com/kriskarter/cod2-chat-translator/releases) и сверяйте SHA-256 с опубликованной суммой. Установщик не имеет подписи Authenticode.
+
+**Скриншоты F10.** Путь к сохранённому файлу отображается в строке состояния.
 
 ## Українська
 
-Для F9 вихідний чат має бути увімкнений, CoD2 Multiplayer запущено, а UAC підтверджено. У v1.17.0 переклад з’являється автоматично під час введення, а один Enter надсилає повідомлення.
+**Немає вхідного перекладу.** Перевірте F8 та вибрану мову. Відкрийте «Налаштування» → «Профілі» й переконайтеся, що вибрано активний журнал гри `console_mp.log` і в ньому з’являються нові рядки. За потреби ввімкніть запис і перезапустіть гру.
 
-F8 повертає оверлей перекладу.
+**F9 не відкривається або не надсилає відповідь.** Переконайтеся, що мережеву CoD2 запущено й вона у фокусі, вихідний переклад увімкнено, а права запуску гри та перекладача сумісні. За потреби скористайтеся запитом UAC у програмі. Натисніть F9, введіть або вставте текст, потім Enter для надсилання чи Esc для скасування.
 
-Починаючи з **v1.17.4**, якщо основний переклад надто повільний або завершується помилкою, програма автоматично переходить на резервний онлайн-сервіс. Мережеві запити мають обмежений час очікування, щоб чат не відставав від гри на кілька секунд.
+**Переклад надто повільний або недоступний.** Перевірте інтернет. Якщо основний онлайн-сервіс не працює, програма може скористатися резервним. Перевірені фрази словника можуть перекладатися без мережі, але для звичайного онлайн-перекладу потрібен інтернет.
 
-Скріншоти F10 зберігаються тут:
+**Не видно ігрового вікна.** Перевірте F8, розташування, розмір і прозорість вікна в налаштуваннях.
 
-%USERPROFILE%\Pictures\CoD2 Chat Translator\Screenshots
+**Сервер поза мережею.** Перевірте адресу та порт опитування. Стандартний порт — 28960.
 
-У разі Windows error 740 використовуй **v1.16.1 або новішу версію**.
+**Оновлення та попередження Windows.** Перевірка оновлень є в розділі «Про програму». Завантажуйте інсталятор із [випусків проєкту](https://github.com/kriskarter/cod2-chat-translator/releases) і звіряйте SHA-256 з опублікованою сумою. Інсталятор не має підпису Authenticode.
 
+**Знімки екрана F10.** Шлях до збереженого файлу відображається в рядку стану.
 
-## Ctrl+V не вставляет текст в F9
+---
 
-Поддержка Ctrl+V добавлена в v1.17.1.
+[Report a problem / Сообщить об ошибке / Повідомити про помилку](https://github.com/kriskarter/cod2-chat-translator/issues)
 
-Открой исходящий чат через F9 и вставь скопированный текст обычной комбинацией Ctrl+V. После вставки автоматический перевод работает так же, как при ручном вводе.
+Include your app version, Windows version and the steps to reproduce the problem. Do not post private logs or credentials. See [security notes](../SECURITY.md).
 
-## Входящий перевод работает, но оверлей не виден
-
-Проверь состояние F8 в главном окне. Начиная с v1.17.1 там явно отображается:
-
-- ВКЛЮЧЕН — входящий оверлей показывается;
-- СКРЫТ — перевод продолжается, но оверлей скрыт;
-- ВЫКЛЮЧЕН — переводчик выключен.
-
-Нажми F8, чтобы переключить видимость входящего оверлея.
+Для старых версий / Для попередніх версій / For older versions: [v1.17.4 guide](https://github.com/kriskarter/cod2-chat-translator/blob/v1.17.4/docs/TROUBLESHOOTING.md).
