@@ -1,5 +1,10 @@
 """Explicit QML labels; untranslated text remains visible instead of blank."""
 LABELS = {
+    "Копировать сведения": ("Copy build details", "Копіювати відомості"),
+    "Скопировано": ("Copied", "Скопійовано"),
+    "Установлено": ("Installed", "Встановлено"),
+    "Позже": ("Later", "Пізніше"),
+    "Обновить сейчас": ("Update now", "Оновити зараз"),
     "Доступно обновление": ("Update available", "Доступне оновлення"),
     "Новых версий нет": ("Up to date", "Нових версій немає"),
     "Автоматическое обновление словаря": ("Automatic dictionary updates", "Автоматичне оновлення словника"),

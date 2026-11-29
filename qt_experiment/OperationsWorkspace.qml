@@ -195,6 +195,7 @@ MetalPanel {
                     }
                 }
                 MetalButton { id: details; text:root.tr("Сведения о сборке"); checkable:true; sizeClass:"compact" }
+                MetalButton { visible:details.checked; text:root.tr("Копировать сведения"); sizeClass:"compact"; onClicked:prototype.copyBuildDetails() }
                 Text { visible:details.checked; text:"Qt / PySide6 · "+prototype.buildNumber+"\n"+prototype.buildSha; color:"#d7b77d";wrapMode:Text.WrapAnywhere;Layout.fillWidth:true }
                 Text { text: root.tr("Обновления"); color: "#e4c291"; font.bold: true; font.pixelSize: 17 }
                 RowLayout {Layout.fillWidth:true
@@ -205,6 +206,7 @@ MetalPanel {
                     MetalButton {text:root.tr("Отмена");visible:prototype.updateAvailable&&(prototype.maintenanceBusy||prototype.updateReady);onClicked:prototype.discardUpdate()}
                 }
                 Text {visible:prototype.updateNotes.length>0;text:prototype.updateNotes;textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;color:"#e2d0af"}
+                ProgressBar { Layout.fillWidth:true; visible:prototype.updateAvailable && prototype.maintenanceBusy; indeterminate:visible }
                 Text { text: prototype.updateMessage; color: "#e6d5b8"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
             }

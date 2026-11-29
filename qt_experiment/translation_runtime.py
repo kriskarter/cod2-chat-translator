@@ -45,6 +45,7 @@ def read_translation_config(path: Path | None):
 HUD_PRESETS = {"text": (420, 120, 9, 0.), "minimal": (420, 120, 9, .15), "readable": (500, 150, 10, .12)}
 
 class TranslationState(LiveMonitorState):
+    updateFound = Signal()
     shortcutWake = Signal()
     feedback = Signal(str, str, bool)
     translationChanged = Signal()
@@ -82,6 +83,7 @@ class TranslationState(LiveMonitorState):
         self._update_url = ""
         self._update_candidate = None
         self._update_package = None
+        self._checking_update = False
         self._update_cancel = threading.Event()
         self._knowledge_writable = installed_knowledge is not None and Path(installed_knowledge).resolve() != (ROOT / "assets" / "knowledge_v2.json").resolve()
         self._profile_timer = QTimer(self)
@@ -719,7 +721,28 @@ class TranslationState(LiveMonitorState):
     def updateAvailable(self): return bool(self._update_url)
 
     @Property(str, notify=translationChanged)
-    def updateNotes(self): return self._update_candidate["notes"] if self._update_candidate else ""
+    def updateNotes(self):
+        candidate = self._update_candidate or {}
+        return candidate.get("localized_notes", {}).get(self.ui_language) or candidate.get("notes", "")
+
+    @Property(str, notify=translationChanged)
+    def availableVersion(self):
+        return (self._update_candidate or {}).get("tag", "")
+
+    @Slot()
+    def copyBuildDetails(self):
+        from PySide6 import __version__
+        from PySide6.QtCore import qVersion
+        from PySide6.QtGui import QGuiApplication
+        text = f"CoD2 Chat Translator {self.appVersion}\n{self.buildNumber}\nSHA {self.buildSha}\nQt {qVersion()} / PySide6 {__version__}"
+        QGuiApplication.clipboard().setText(text)
+        self.feedback.emit("about", self.trText("Скопировано"), False)
+
+    def checkUpdatesOnStartup(self):
+        from .preview_updates import installed_build
+        if installed_build().get("channel") in ("candidate", "stable") and self._config.get("check_on_start", True):
+            self._checkForUpdate()
+
 
     @Property(bool, notify=translationChanged)
     def updateReady(self): return self._update_package is not None
@@ -750,8 +773,12 @@ class TranslationState(LiveMonitorState):
     @Slot()
     def checkUpdates(self):
         if self._maintenance_busy: return
+        self._checkForUpdate()
+
+    def _checkForUpdate(self):
+        if self._checking_update: return
+        self._checking_update = True
         self.discardUpdate()
-        self._maintenance_busy=True
         self._update_url=""
         self._update_candidate=None
         self._update_message=self.trText("Проверка обновлений…")
@@ -1296,7 +1323,10 @@ class TranslationState(LiveMonitorState):
                         self._on_log_control("map_change", "knowledge_update")
                         self.translationChanged.emit()
                     continue
-                self._maintenance_busy = False
+                if task == "updates":
+                    self._checking_update = False
+                else:
+                    self._maintenance_busy = False
                 if error:
                     self._translation_status = self.trText("Ошибка") + ": " + error
                     if task in ("updates","update_download"): self._update_message = self._translation_status
@@ -1319,6 +1349,9 @@ class TranslationState(LiveMonitorState):
                     self._update_candidate = result
                     self._update_url = result["url"] if result else ""
                     self._update_message = (self.trText("Доступно обновление") + ": " + result["tag"]) if result else self.trText("Новых версий нет")
+                    if result and result.get("channel") == "stable":
+                        self.translationChanged.emit()
+                        self.updateFound.emit()
                 elif task == "update_download":
                     self._update_package=result
                     if self._update_cancel.is_set():

@@ -2,9 +2,11 @@
 
 Translate chat while playing Call of Duty 2, reply in another language and see when your friends join a server.
 
+Use the independent F9 window to compose a reply, press Enter to confirm or Esc to cancel. Adjust the size, font and opacity of each overlay. Smart Engine includes 227 reviewed dictionary entries. Favorite players and notifications help you find friends on monitored servers.
+
 The new metal-panel interface brings F8, F9 and server monitoring together on Home. Discord invites, web links and server ports now survive translation.
 
-Open About to check for updates. The candidate checks the stable channel. On first launch it imports compatible settings from the old stable and preview profiles. Existing stable Qt settings take precedence. Keep the original profiles and the before-1.22 backup until you have checked your friends, servers and both HUDs.
+Open About to check for updates. At startup, an available stable update opens a release notes dialog. Choose Later to keep playing. On first launch it imports compatible settings from the old stable and preview profiles. Existing stable Qt settings take precedence. Keep the original profiles and the before-1.22 backup until you have checked your friends, servers and both HUDs.
 
 For missing incoming chat, check F8 and whether the selected log receives new lines. For F9, focus the game, check the outgoing switch and compare Windows privileges. Use the built-in UAC prompt if needed. If a server appears offline, check its address and query port. Retry translation when internet access returns. SmartScreen may warn about an unsigned installer. Check the download source and compare its SHA-256 with the release manifest.
 

@@ -99,6 +99,7 @@ def main():
             app.aboutToQuit.connect(state.saveSettings)
         if interactive:
             state.checkKnowledgeOnStartup()
+            state.checkUpdatesOnStartup()
         app.aboutToQuit.connect(state.stop)
         if settings_recovered:
             state.game_status("Настройки восстановлены из резервной копии")

@@ -2,6 +2,7 @@ name: Qt Preview Windows installer (PR 9 only)
 on:
   push:
     branches: ['experiment/qt-premium-game-ui']
+    tags: ['stable-preflight-*']
   workflow_dispatch:
     inputs:
       publish_stable:
@@ -40,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           @{ tag = "qt-preview-" + $env:GITHUB_SHA.Substring(0,12); sha = $env:GITHUB_SHA } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM qt_build.json
-          pyinstaller --noconfirm --clean --paths . --onedir --windowed --name CoD2ChatTranslatorQt --icon assets/app.ico --add-data "assets;assets" --add-data "qt_build.json;." --add-data "qt_experiment;qt_experiment" --hidden-import PySide6.QtQuick --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtTest qt_experiment/rc_entry.py
+          pyinstaller --noconfirm --clean --paths . --onedir --windowed --name CoD2ChatTranslatorQt --version-file installer/windows-version.txt --icon assets/app.ico --add-data "assets;assets" --add-data "qt_build.json;." --add-data "qt_experiment;qt_experiment" --hidden-import PySide6.QtQuick --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtTest qt_experiment/rc_entry.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record resolved dependency inventory
         shell: pwsh
@@ -333,8 +334,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $channel = if ($env:GITHUB_REF -eq "refs/heads/main") { "stable" } else { "candidate" }
           @{ channel = $channel; tag = "v1.22.0"; sha = $env:GITHUB_SHA } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM qt_build.json
-          pyinstaller --noconfirm --clean --paths . --onedir --windowed --name CoD2ChatTranslatorQt --icon assets/app.ico --add-data "assets;assets" --add-data "qt_build.json;." --add-data "qt_experiment;qt_experiment" --hidden-import PySide6.QtQuick --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtTest qt_experiment/rc_entry.py
+          pyinstaller --noconfirm --clean --paths . --onedir --windowed --name CoD2ChatTranslatorQt --version-file installer/windows-version.txt --icon assets/app.ico --add-data "assets;assets" --add-data "qt_build.json;." --add-data "qt_experiment;qt_experiment" --hidden-import PySide6.QtQuick --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtTest qt_experiment/rc_entry.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $versionInfo = (Get-Item "dist/CoD2ChatTranslatorQt/CoD2ChatTranslatorQt.exe").VersionInfo
+          if ($versionInfo.ProductName -ne "CoD2 Chat Translator" -or $versionInfo.FileDescription -ne "CoD2 Chat Translator" -or $versionInfo.OriginalFilename -ne "CoD2ChatTranslatorQt.exe") { throw "Invalid Windows application identity" }
           python -m pip freeze | Set-Content qt_dependency_inventory.txt
           python installer/prepare_qt_wizard.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -449,6 +452,58 @@ jobs:
         with:
           name: stable-candidate-evidence
           path: candidate-evidence/
+  verify-release-signatures:
+    if: github.event_name == 'push' && github.actor == github.repository_owner && github.ref_name == format('stable-preflight-{0}', github.sha)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Obtain verified candidate artifacts for this owner-selected revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          branch=experiment/qt-premium-game-ui
+          test "$(gh api repos/$repo/git/ref/heads/$branch --jq .object.sha)" = "$GITHUB_SHA"
+          for workflow in qt-quick-smoke.yml qt-preview-installer.yml; do
+            id=$(gh run list --repo "$repo" --workflow "$workflow" --branch "$branch" --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId')
+            test -n "$id"
+          done
+          gh run download "$id" --repo "$repo" --name stable-candidate-installer --dir artifacts
+          cd artifacts
+          sha256sum -c SHA256SUMS.txt
+          python - <<'PYTHON'
+          import hashlib, json
+          for filename, asset in [('update.json','CoD2ChatTranslator_Update.zip'),('installer-update.json','CoD2ChatTranslator_Setup.exe')]:
+              with open(asset, 'rb') as stream:
+                  digest=hashlib.file_digest(stream, 'sha256').hexdigest()
+              m=json.load(open(filename))
+              assert (m['version'],m['asset'],m['sha256']) == ('1.22.0',asset,digest)
+          PYTHON
+      - uses: actions/checkout@v4
+        with:
+          ref: 897c7342e47376b7130cfb1ea1965deffd0f13dd
+          path: trusted
+          persist-credentials: false
+      - run: python -m pip install cryptography==49.0.0
+      - name: Sign and verify with the released client trust root
+        working-directory: trusted
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in update.json installer-update.json; do
+            python tools/sign_update.py "../artifacts/$name"
+          done
+          python -c "import json; from update_client import verify_update_manifest_signature as verify; assert all(verify(json.load(open('../artifacts/'+n))) for n in ('update.json','installer-update.json'))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-preflight-manifests
+          path: |
+            artifacts/update.json
+            artifacts/installer-update.json
   stable-release:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_stable
     needs: [candidate]

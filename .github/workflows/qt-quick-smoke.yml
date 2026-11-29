@@ -27,6 +27,7 @@ jobs:
       - name: Regression and Qt runtime tests
         env:
           COD2_QT_TEST_SCREENSHOTS: qt-smoke
+          COD2_UPDATE_SCREENSHOTS: qt-smoke
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force qt-smoke | Out-Null

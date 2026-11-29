@@ -155,3 +155,47 @@ def test_history_export_is_explicit_and_hud_position_is_bounded(tmp_path):
         assert state.hudPosition["y"]>=.99 or state.hudPosition["height"]>=.99
     finally:
         state.stop();knowledge_v2.configure(previous)
+
+
+def test_signed_update_notice_and_build_clipboard(tmp_path, monkeypatch):
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+    from PySide6.QtQuick import QQuickWindow
+    import qt_experiment.preview_updates as releases
+    app = QGuiApplication.instance() or QGuiApplication([])
+    state = TranslationState(read_translation_config(None), settings_store=SettingsStore(tmp_path / "settings.json"))
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("prototype", state)
+    engine.load(QUrl.fromLocalFile(str(ROOT / "qt_experiment/Home.qml")))
+    window = engine.rootObjects()[0]
+    dialog = window.findChild(QObject, "availableUpdateDialog")
+    metadata = dict(channel="candidate", tag="v1.22.0", sha="9"*40)
+    monkeypatch.setattr(releases, "installed_build", lambda: metadata)
+    texts = {lang:(ROOT / "docs/release-1.22" / (lang+".md")).read_text(encoding="utf-8") for lang in ("en","ru","uk")}
+    candidate = dict(channel="stable",tag="v1.22.0",url="https://github.com/kriskarter/cod2-chat-translator/releases/tag/v1.22.0",localized_notes=texts)
+    monkeypatch.setattr(releases, "check_preview_release", lambda: candidate)
+    try:
+        assert not dialog.property("visible")
+        state.checkUpdatesOnStartup()
+        for _ in range(50):
+            QTest.qWait(20)
+            state._drain()
+            if dialog.property("visible"):
+                break
+        assert dialog.property("visible") and state.availableVersion == "v1.22.0"
+        for lang in texts:
+            state.setUiLanguage(lang)
+            assert state.updateNotes == texts[lang]
+            if evidence := os.getenv("COD2_UPDATE_SCREENSHOTS"):
+                window.resize(1366,768)
+                QTest.qWait(150)
+                assert window.grabWindow().save(str(Path(evidence) / ("update-"+lang+".png")))
+        dialog.close()
+        assert not state.updateReady
+        state.copyBuildDetails()
+        clipboard = app.clipboard().text()
+        assert metadata["sha"] in clipboard and "PySide6" in clipboard and str(tmp_path) not in clipboard
+    finally:
+        window.close()
+        del dialog, window, engine
+        state.stop()

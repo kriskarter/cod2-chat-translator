@@ -51,6 +51,36 @@ ApplicationWindow {
             }
         }
     }
+    Connections {
+        target: prototype
+        ignoreUnknownSignals: true
+        function onUpdateFound() { availableUpdate.open() }
+    }
+    MetalDialog {
+        id: availableUpdate
+        objectName: "availableUpdateDialog"
+        parent: window.contentItem
+        anchors.centerIn: parent
+        width: Math.min(540, parent.width - 36)
+        title: "CoD2 Chat Translator"
+        ColumnLayout {
+            anchors.fill: parent
+            Text { text: window.tr("Доступно обновление"); color: "#e4c291"; font.bold: true }
+            Text { text: window.tr("Установлено") + " " + prototype.appVersion + "   →   " + prototype.availableVersion; color: window.ink }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(220, window.height * 0.32)
+                clip: true
+                contentWidth: availableWidth
+                Text { width: parent.width; text: prototype.updateNotes || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: window.ink }
+            }
+            RowLayout {
+                MetalButton { text: window.tr("Позже"); onClicked: availableUpdate.close() }
+                AmberButton { text: window.tr("Обновить сейчас"); enabled: prototype.translationAvailable && prototype.updateInstallAvailable && !prototype.maintenanceBusy
+                    onClicked: { availableUpdate.close(); window.activePage="about"; prototype.downloadUpdate() } }
+            }
+        }
+    }
     function showFirstRunHint() { shortcutHintTimer.restart() }
     MetalPanel {
         visible:shortcutHintTimer.running && window.activePage==="home";z:99

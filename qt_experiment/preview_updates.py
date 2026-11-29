@@ -69,7 +69,7 @@ def check_preview_release(getter=None, installed=None):
                 or not re.fullmatch(r"[a-f0-9]{64}",str(manifest.get("sha256","")))):
             raise ValueError("Invalid signed installer manifest")
         return dict(tag=tag, channel="stable", url=f"https://github.com/{REPO}/releases/tag/{tag}",
-                    notes=release.get("body",""),size=assets[name].get("size"),digest="sha256:"+manifest["sha256"])
+                    notes=manifest.get("notes_en",""), localized_notes={lang: manifest.get("notes_"+lang,"") for lang in ("en","ru","uk")},size=assets[name].get("size"),digest="sha256:"+manifest["sha256"])
     releases=getter(f"https://api.github.com/repos/{REPO}/releases?per_page=100")
     if not isinstance(releases,list):raise ValueError("Invalid release response")
     candidates=[c for r in releases if (c:=_candidate(r))]
