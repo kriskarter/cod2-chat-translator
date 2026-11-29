@@ -58,6 +58,9 @@ Source: "..\qt_dependency_inventory.txt"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Check: WantsDesktop
 [UninstallDelete]
+#ifdef StableCandidate
+Type: files; Name: "{app}\CoD2ChatTranslator_Bridge_Setup.exe"
+#endif
 Type: files; Name: "{autodesktop}\{#MyAppName}.lnk"
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
@@ -67,7 +70,16 @@ var DesktopChoice: TNewCheckBox;
 
 function WantsDesktop: Boolean;
 var Saved: Cardinal;
+    I: Integer;
 begin
+#ifdef StableCandidate
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/BRIDGE') = 0 then
+    begin
+      Result := FileExists(ExpandConstant('{autodesktop}\{#MyAppName}.lnk'));
+      Exit;
+    end;
+#endif
   Result := True;
   if RegQueryDWordValue(HKCU, 'Software\kriskarter\{#ProfileName}', 'DesktopShortcut', Saved) then
     Result := Saved <> 0;

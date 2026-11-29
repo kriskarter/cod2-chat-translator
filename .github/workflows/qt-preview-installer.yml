@@ -348,7 +348,7 @@ jobs:
           (Get-FileHash $setup).Hash.ToLower() + "  CoD2ChatTranslator_Setup.exe" | Set-Content -Encoding ascii release-qt/SHA256SUMS.txt
           python tools/prepare_installer_manifest.py release-qt 1.22.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/prepare_legacy_bridge.py dist/CoD2ChatTranslatorQt release-qt
+          python tools/prepare_legacy_bridge.py release-qt "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Exercise the stable installer and both existing player profiles
         shell: pwsh
@@ -398,13 +398,6 @@ jobs:
             if (Test-Path $settings) { Move-Item $settings "$env:RUNNER_TEMP/$tag-previous-profile.json" }
             @{ui_language="uk";server_monitor=@{servers=@(@{address="example.com:12345";favorite=$true});friends=@($tag)}} | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $source
             $before = (Get-FileHash $source).Hash
-            if ($tag -eq "v1.17.4") {
-              $updater = "$env:RUNNER_TEMP/original-updater.exe"
-              Copy-Item "$dir/CoD2ChatTranslatorUpdater.exe" $updater
-              $bridgeDir = "$env:RUNNER_TEMP/legacy-bridge-test"
-              New-Item -ItemType Directory -Force $bridgeDir | Out-Null
-              Copy-Item "$dir/CoD2ChatTranslator.exe" $bridgeDir
-            }
             Install $setup $dir
             Capture $tag
             $saved = Get-Content -Raw $settings | ConvertFrom-Json
@@ -424,25 +417,54 @@ jobs:
           $before = (Get-FileHash $settings).Hash
           $p = Start-Process "$dir/unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($p.ExitCode -or (Test-Path $exe) -or $before -ne (Get-FileHash $settings).Hash) { throw "Uninstall failed" }
-          # Verify the genuine updater applies our archive in its original directory.
-          # A local file URI isolates this compatibility test from public release discovery.
+      - name: Verify registration and uninstall after the original Tkinter ZIP update
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "legacy bridge test"
+          $exe = Join-Path $dir "CoD2ChatTranslatorQt.exe"
+          $launch = Join-Path $dir "CoD2ChatTranslator.exe"
+          $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4C1FBC79-15D6-4C54-9F76-62C2FEC6BC3A}_is1'
+          $source = Join-Path $env:APPDATA "CoD2ChatTranslator/config.json"
+          $settings = Join-Path $env:APPDATA "CoD2ChatTranslator/qt_settings.json"
+          $old = Get-ChildItem "$env:RUNNER_TEMP/v1.17.4/*.exe" | Select-Object -First 1
+          $install = Start-Process $old.FullName -ArgumentList @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon","/DIR=`"$dir`"") -PassThru -Wait
+          if ($install.ExitCode -ne 0 -or (Get-ItemProperty $reg).DisplayVersion -ne "1.17.4") { throw "Legacy installation is not registered" }
+          if (Test-Path $settings) { Move-Item $settings "$env:RUNNER_TEMP/bridge-previous-settings.json" }
+          @{ui_language="uk";server_monitor=@{servers=@(@{address="example.com:12345";favorite=$true});friends=@("ZIP bridge")}} | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $source
+          $legacyHash = (Get-FileHash $source).Hash
           $manifest = Get-Content release-qt/update.json -Raw | ConvertFrom-Json
           $package = (Resolve-Path "release-qt/$($manifest.asset)").Path
           if ((Get-FileHash $package).Hash.ToLower() -ne $manifest.sha256) { throw "Bridge checksum mismatch" }
           $uri = [Uri]::new($package).AbsoluteUri
-          $p = Start-Process $updater -ArgumentList @("--install-dir", "`"$bridgeDir`"", "--download-url", $uri, "--sha256", $manifest.sha256, "--main-exe", "CoD2ChatTranslator.exe", "--version", "1.22.0") -PassThru
+          $updater = Join-Path $dir "CoD2ChatTranslatorUpdater.exe"
+          $p = Start-Process $updater -ArgumentList @("--install-dir", "`"$dir`"", "--download-url", $uri, "--sha256", $manifest.sha256, "--main-exe", "CoD2ChatTranslator.exe", "--version", "1.22.0") -PassThru
           if (!$p.WaitForExit(180000) -or $p.ExitCode) { throw "Original updater failed to apply bridge" }
-          $bridgeExe = [IO.Path]::GetFullPath("$bridgeDir/CoD2ChatTranslator.exe")
-          if ((Get-FileHash $bridgeExe).Hash -ne (Get-FileHash dist/CoD2ChatTranslatorQt/CoD2ChatTranslatorQt.exe).Hash) { throw "Bridge entry point mismatch" }
-          $bridgeProcess = $null
-          foreach ($attempt in 1..40) {
-            $bridgeProcess = Get-Process -Name CoD2ChatTranslator -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $bridgeExe }
-            if ($bridgeProcess) { break }
-            Start-Sleep -Milliseconds 250
+          $app = $null
+          foreach ($attempt in 1..180) {
+            $app = Get-Process -Name CoD2ChatTranslatorQt -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+            if ($app -and (Test-Path $settings)) { break }
+            Start-Sleep -Seconds 1
           }
-          if (!$bridgeProcess) { throw "Original updater did not launch Qt" }
-          foreach ($proc in $bridgeProcess) { Stop-Process -Id $proc.Id -Force; $proc.WaitForExit() }
-          Write-Host "Verified original updater launched the migrated Qt executable"
+          if (!$app -or !(Test-Path $settings)) { throw "Bridge failed to start Qt and migrate the profile" }
+          foreach ($proc in $app) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+          $registered = Get-ItemProperty $reg
+          if ($registered.DisplayVersion -ne "1.22.0" -or $registered.DisplayName -ne "CoD2 Chat Translator" -or $registered.InstallLocation.TrimEnd('\') -ne $dir -or $registered.DisplayIcon.Trim('"') -ne $exe) { throw "Incorrect upgraded Windows uninstall registration" }
+          $uninstaller = Join-Path $dir "unins000.exe"
+          if ($registered.UninstallString.Trim('"') -ne $uninstaller -or (Test-Path "$dir/unins001.exe")) { throw "Duplicate or invalid uninstaller" }
+          $shell = New-Object -ComObject WScript.Shell
+          $links = foreach ($folder in @("DesktopDirectory", "Programs")) {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) "CoD2 Chat Translator.lnk"
+            if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Stale shortcut in $folder" }
+            $link
+          }
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash dist/CoD2ChatTranslatorQt/CoD2ChatTranslatorQt.exe).Hash -or (Test-Path "$dir/CoD2ChatTranslator_Bridge_Setup.exe")) { throw "Incorrect ZIP installation payload" }
+          if ((Get-Content $settings -Raw | ConvertFrom-Json).server_monitor.friends -notcontains "ZIP bridge" -or (Get-FileHash $source).Hash -ne $legacyHash) { throw "The ZIP upgrade lost the legacy profile" }
+          $settingsHash = (Get-FileHash $settings).Hash
+          $uninstall = Start-Process $uninstaller -ArgumentList @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART") -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $reg) -or (Test-Path $exe) -or (Test-Path $launch) -or (Test-Path "$dir/_internal") -or ($links | Where-Object { Test-Path $_ })) { throw "Uninstall left registered or installed components" }
+          if ($settingsHash -ne (Get-FileHash $settings).Hash -or $legacyHash -ne (Get-FileHash $source).Hash) { throw "Uninstall modified the user profiles" }
+          Write-Host "Original updater installed the registered 1.22.0 upgrade. Windows uninstall removed it and preserved profiles."
       - uses: actions/upload-artifact@v4
         with:
           name: stable-candidate-installer
@@ -519,7 +541,24 @@ jobs:
         with:
           name: stable-candidate-installer
           path: release-qt
-      - name: Sign the installer manifest
+      - name: Verify the Windows smoke result and package hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+          gh run list --workflow qt-quick-smoke.yml --branch main --event workflow_dispatch --commit "$GITHUB_SHA" --json conclusion --jq '.[].conclusion' | grep -qx success
+          cd release-qt
+          sha256sum --check SHA256SUMS.txt
+          python - <<'PYTHON'
+          import hashlib, json
+          for filename, asset in [('update.json','CoD2ChatTranslator_Update.zip'),('installer-update.json','CoD2ChatTranslator_Setup.exe')]:
+              with open(asset, 'rb') as stream:
+                  digest=hashlib.file_digest(stream, 'sha256').hexdigest()
+              manifest=json.load(open(filename))
+              assert (manifest['version'],manifest['asset'],manifest['sha256']) == ('1.22.0',asset,digest)
+          PYTHON
+      - name: Sign the release manifests
         env:
           UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
         run: |
@@ -527,15 +566,25 @@ jobs:
           python tools/sign_update.py release-qt/update.json
           python tools/sign_update.py release-qt/installer-update.json
           python -c "import json; from update_client import verify_update_manifest_signature as verify; assert all(verify(json.load(open('release-qt/'+name))) for name in ('update.json','installer-update.json'))"
-      - name: Verify the approved commit and publish
+      - name: Verify the drafted assets and activate stable
+        working-directory: release-qt
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag=v1.22.0
+          assets=(update.json CoD2ChatTranslator_Update.zip CoD2ChatTranslator_Setup.exe SHA256SUMS.txt installer-update.json)
           test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
-          gh run list --workflow qt-quick-smoke.yml --commit "$GITHUB_SHA" --json conclusion --jq '.[].conclusion' | grep -qx success
-          (cd release-qt && sha256sum --check SHA256SUMS.txt)
-          gh release create v1.22.0 release-qt/update.json release-qt/CoD2ChatTranslator_Update.zip release-qt/CoD2ChatTranslator_Setup.exe release-qt/SHA256SUMS.txt release-qt/installer-update.json --target "$GITHUB_SHA" --latest --title "CoD2 Chat Translator 1.22.0" --notes-file release-qt/RELEASE_NOTES.md
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v1.17.4
+          gh release create "$tag" "${assets[@]}" --draft --target "$GITHUB_SHA" --title "CoD2 Chat Translator 1.22.0" --notes-file RELEASE_NOTES.md
+          gh release view "$tag" --json assets,isDraft,targetCommitish > staged.json
+          jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' staged.json
+          for asset in "${assets[@]}"; do
+            actual=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset and .state == "uploaded") | .digest' staged.json)
+            test "$actual" = "sha256:$(sha256sum "$asset" | cut -d ' ' -f1)"
+          done
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+          gh release edit "$tag" --draft=false --latest
   publish:
     needs: build
     # Keep candidate artifacts available for native visual and migration acceptance.

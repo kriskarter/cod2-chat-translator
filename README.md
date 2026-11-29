@@ -4,7 +4,7 @@
 
 ![CoD2 Chat Translator](qt_experiment/reference_art/panorama.webp)
 
-**Windows release candidate 1.22.0**
+**Windows · version 1.22.0**
 
 Translate chat while playing Call of Duty 2, reply in another language and see when your friends join a server.
 
@@ -50,7 +50,7 @@ Open Settings → Knowledge. The shared dictionary translates reviewed phrases o
 
 ## Updates and saved settings
 
-Open About to check for updates. The candidate checks the stable channel. On first launch it imports compatible settings from the old stable and preview profiles. Existing stable Qt settings take precedence. Keep the original profiles and the before-1.22 backup until you have checked your friends, servers and both HUDs.
+Open About to check for updates. The app checks the stable channel automatically at startup. On first launch it imports compatible settings from the old stable and preview profiles. Existing stable Qt settings take precedence. Keep the original profiles and the before-1.22 backup until you have checked your friends, servers and both HUDs.
 
 ## Troubleshooting
 

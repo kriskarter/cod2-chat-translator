@@ -16,4 +16,4 @@ Windows x64 · CoD2ChatTranslator_Setup.exe · SHA-256: SHA256SUMS.txt
 
 Open Settings → Knowledge. The shared dictionary translates reviewed phrases offline. Automatic dictionary updates run at startup and can be disabled. Enable local collection to count observations on this PC. Save the ZIP to review it yourself or share it manually. Check the contents before sharing. The separate disk cache retains eligible translations for seven days.
 
-Existing v1.17.4 shortcuts continue to work after a ZIP upgrade. Run the full installer in the existing folder to refresh Windows uninstall information.
+When v1.17.4 updates via ZIP, it runs the full installer in the same folder and refreshes Windows uninstall information and the existing shortcuts.
