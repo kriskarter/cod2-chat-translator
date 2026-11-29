@@ -4,6 +4,8 @@
 
 ![CoD2 Chat Translator](qt_experiment/reference_art/panorama.webp)
 
+> **Gaming should bring people together, not divide them.**
+
 A free Windows utility for Call of Duty 2 multiplayer. Read chat in your own language, reply to players in other languages without leaving the game, and find friends on your favorite servers.
 
 **[Download for Windows (64-bit)](https://github.com/kriskarter/cod2-chat-translator/releases/latest/download/CoD2ChatTranslator_Setup.exe)** · [Latest release](https://github.com/kriskarter/cod2-chat-translator/releases/latest) · [Screenshots](docs/images/stable_release/en/README.md)

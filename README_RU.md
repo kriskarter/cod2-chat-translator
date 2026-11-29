@@ -4,6 +4,8 @@
 
 ![CoD2 Chat Translator](qt_experiment/reference_art/panorama.webp)
 
+> **Игры должны объединять людей, а не разделять их.**
+
 Бесплатная программа для сетевой игры Call of Duty 2 на Windows. Читайте чат на своём языке, отвечайте иностранным игрокам, не выходя из игры, и узнавайте, на каких серверах играют друзья.
 
 **[Скачать для Windows (64 бит)](https://github.com/kriskarter/cod2-chat-translator/releases/latest/download/CoD2ChatTranslator_Setup.exe)** · [Последний релиз](https://github.com/kriskarter/cod2-chat-translator/releases/latest) · [Скриншоты](docs/images/stable_release/ru/README.md)
