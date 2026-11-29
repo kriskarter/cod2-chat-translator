@@ -33,6 +33,9 @@ OutputBaseFilename=CoD2ChatTranslator_Setup
 OutputBaseFilename=CoD2ChatTranslator_QtPreview_Setup
 #endif
 SetupIconFile=..\assets\app.ico
+#ifdef StableCandidate
+UninstallDisplayName={#MyAppName}
+#endif
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
