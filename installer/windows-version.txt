@@ -1,0 +1,12 @@
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(1,22,0,0), prodvers=(1,22,0,0), mask=0x3f, flags=0,
+                    OS=0x40004, fileType=1, subtype=0, date=(0,0)),
+  kids=[StringFileInfo([StringTable('040904B0', [
+    StringStruct('CompanyName','kriskarter'),
+    StringStruct('FileDescription','CoD2 Chat Translator'),
+    StringStruct('ProductName','CoD2 Chat Translator'),
+    StringStruct('FileVersion','1.22.0'),
+    StringStruct('ProductVersion','1.22.0'),
+    StringStruct('OriginalFilename','CoD2ChatTranslatorQt.exe'),
+    StringStruct('LegalCopyright','Copyright © 2026 kriskarter')
+  ])]), VarFileInfo([VarStruct('Translation',[1033,1200])])])
